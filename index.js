@@ -165,11 +165,14 @@ export default class YmbotWorkspace extends TypertRemoteService {
   async readMessages(conversationId, limit) {
     const res = await callTool(await this.token(), 'read_messages', {
       conversation_id: conversationId,
+      direction: 'all',
       limit: typeof limit === 'number' ? limit : 20,
     })
     const messages = (res?.data?.messages ?? []).map((message, index) => ({
       id: message.id ?? message.msg_id ?? String(index),
       sender: message.sender_name ?? message.sender ?? message.from ?? message.nickname ?? '',
+      direction: message.direction === 'out' ? 'out' : 'in',
+      type: message.msgtype ?? 'text',
       content: message.content ?? message.text ?? message.body ?? '',
       time: message.time ?? message.timestamp ?? message.created_at ?? message.send_time ?? '',
     }))

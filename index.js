@@ -12,6 +12,21 @@ import { TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 const REMOTE_METHODS = '@deepseek-ai/dsh-typert-protocol/remote-methods'
 
 const MCP_URL = 'https://chatbot.apetd.com/mcp'
+
+/** 限并发地跑一批异步任务。 */
+async function mapLimit(items, limit, task) {
+  const results = new Array(items.length)
+  let cursor = 0
+  const workers = Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (cursor < items.length) {
+      const index = cursor
+      cursor += 1
+      results[index] = await task(items[index], index)
+    }
+  })
+  await Promise.all(workers)
+  return results
+}
 const MCP_PROTOCOL = '2025-06-18'
 
 /** 发一次 JSON-RPC POST，返回解析后的响应体与 session 头。 */
@@ -147,20 +162,47 @@ export default class YmbotWorkspace extends TypertRemoteService {
     return { robots }
   }
 
-  /** 群聊与私聊列表。 */
+  /** 群聊与私聊列表，附带最后一条消息用于排序和“待回”标记。 */
   async listGroups() {
     const token = await this.token()
     const who = await callTool(token, 'whoami', {})
     const robot = who?.data?.robots?.[0]
     const conv = await callTool(token, 'list_conversations', robot ? { robot_id: robot.id } : {})
-    const groups = (conv?.data?.groups ?? []).map((group) => ({
-      id: group.conversation_id,
-      name: group.name || group.nickname || group.conversation_id,
-      kind: String(group.conversation_id ?? '').startsWith('S:') ? 'direct' : 'group',
-    }))
+    const raw = conv?.data?.groups ?? []
+
+    const groups = await mapLimit(raw, 6, async (group) => {
+      const id = String(group.conversation_id ?? '')
+      let last = null
+      try {
+        const res = await callTool(token, 'read_messages', { conversation_id: id, direction: 'all', limit: 1 })
+        const message = res?.data?.messages?.[0]
+        if (message !== undefined) {
+          last = {
+            content: String(message.content ?? '').slice(0, 80),
+            time: message.time ?? message.created_at ?? '',
+            direction: message.direction === 'out' ? 'out' : 'in',
+            sender: message.sender_name ?? message.sender ?? '',
+          }
+        }
+      } catch {
+        last = null
+      }
+      return {
+        id,
+        name: group.name || group.nickname || id,
+        kind: id.startsWith('S:') ? 'direct' : 'group',
+        last,
+      }
+    })
+
+    groups.sort((a, b) => {
+      const ta = a.last === null ? 0 : Number(new Date(a.last.time)) || 0
+      const tb = b.last === null ? 0 : Number(new Date(b.last.time)) || 0
+      return tb - ta
+    })
+
     return { groups }
   }
-
   /** 某个会话的最近消息。 */
   async readMessages(conversationId, limit) {
     const res = await callTool(await this.token(), 'read_messages', {

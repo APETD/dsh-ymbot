@@ -28,6 +28,12 @@ window.__ModuleLoader__.load({
         sending: '发送中…',
         sendHint: '会进入真实会话且不可撤回',
         you: '我',
+        me: '我：',
+        waiting: '待回',
+        all: '全部',
+        noMessages: '还没有消息',
+        chats: '个会话',
+        waitingUnit: '个待回',
       },
       en: {
         panel: 'YuanmeiBot',
@@ -47,6 +53,12 @@ window.__ModuleLoader__.load({
         sending: 'Sending…',
         sendHint: 'posts into a real conversation and cannot be undone',
         you: 'Me',
+        me: 'Me: ',
+        waiting: 'To reply',
+        all: 'All',
+        noMessages: 'No messages',
+        chats: 'chats',
+        waitingUnit: 'waiting',
       },
     }
 
@@ -148,6 +160,7 @@ window.__ModuleLoader__.load({
       const [confirming, setConfirming] = React.useState(false)
       const [sending, setSending] = React.useState(false)
       const [sendState, setSendState] = React.useState({ error: null, notice: null })
+      const [filter, setFilter] = React.useState('all')
       const scrollRef = React.useRef(null)
 
       const loadGroups = React.useCallback(() => {
@@ -193,27 +206,50 @@ window.__ModuleLoader__.load({
         }, (error) => { setSending(false); setSendState({ error: String((error && error.message) || error), notice: null }) })
       }, [draft, open, selected, t])
 
-      const list = groups.items.map((group) => {
+      const waitingCount = groups.items.filter((group) => group.last !== null && group.last !== undefined && group.last.direction === 'in').length
+      const visible = filter === 'waiting'
+        ? groups.items.filter((group) => group.last !== null && group.last !== undefined && group.last.direction === 'in')
+        : groups.items
+
+      const chip = (key, label) => h('button', {
+        key,
+        onClick: (event) => { event.stopPropagation(); setFilter(key) },
+        style: {
+          cursor: 'pointer', fontSize: 11, padding: '2px 8px', borderRadius: 10, border: 'none',
+          background: filter === key ? 'var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,0.08))' : 'transparent',
+          color: filter === key ? 'inherit' : 'var(--dsw-alias-label-tertiary, #999)',
+        },
+      }, label)
+
+      const list = visible.map((group) => {
         const active = selected && selected.id === group.id
+        const last = group.last || null
+        const waiting = last !== null && last.direction === 'in'
+        const preview = last === null
+          ? t('noMessages')
+          : (last.direction === 'in' ? (String(last.sender || '') + '：') : t('me')) + last.content
         return h('div', {
           key: group.id,
           onClick: () => open(group),
           style: {
             display: 'flex', gap: 10, alignItems: 'center', cursor: 'pointer',
-            padding: '10px 12px', borderRadius: 6,
+            padding: '9px 10px', borderRadius: 6,
             background: active ? 'var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,0.07))' : 'transparent',
           },
           onMouseEnter: (event) => { if (!active) event.currentTarget.style.background = 'var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,0.04))' },
           onMouseLeave: (event) => { if (!active) event.currentTarget.style.background = 'transparent' },
         },
-          h(Avatar, { name: group.name, size: 38 }),
+          h('div', { style: { position: 'relative', flex: 'none' } },
+            h(Avatar, { name: group.name, size: 38 }),
+            waiting && h('span', {
+              style: { position: 'absolute', top: -2, right: -2, width: 9, height: 9, borderRadius: 9, background: '#fa5151', border: '2px solid var(--dsw-alias-bg-elevated, #fff)' },
+            })),
           h('div', { style: { minWidth: 0, flex: 1 } },
-            h('div', { style: { display: 'flex', justifyContent: 'space-between', gap: 8 } },
+            h('div', { style: { display: 'flex', justifyContent: 'space-between', gap: 8, alignItems: 'baseline' } },
               h('span', { style: { fontSize: 13.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, group.name),
-              h('span', { style: { fontSize: 11, color: 'var(--dsw-alias-label-tertiary, #999)', flex: 'none' } }, group.kind === 'direct' ? t('group') : '')),
-            h('div', { style: { fontSize: 11.5, color: 'var(--dsw-alias-label-tertiary, #999)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, group.id)))
+              h('span', { style: { fontSize: 10.5, color: 'var(--dsw-alias-label-tertiary, #999)', flex: 'none' } }, last === null ? '' : clockOf(last.time))),
+            h('div', { style: { fontSize: 11.5, color: 'var(--dsw-alias-label-tertiary, #999)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, preview)))
       })
-
       const body = !selected
         ? h('div', { style: { flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 6, color: 'var(--dsw-alias-label-tertiary, #999)' } },
             h('div', { style: { fontSize: 32, opacity: 0.35 } }, '💬'),
@@ -276,12 +312,13 @@ window.__ModuleLoader__.load({
       return h('div', { style: { display: 'flex', flex: 1, minHeight: 0 } },
         h('div', { style: { width: 280, flex: 'none', display: 'flex', flexDirection: 'column', minHeight: 0, borderRight: '1px solid var(--dsw-alias-border-secondary, #ececec)' } },
           h('div', { style: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 14px 8px' } },
-            h('span', { style: { fontSize: 12, letterSpacing: 0.4, color: 'var(--dsw-alias-label-tertiary, #999)' } }, t('conversations')),
+            h('span', { style: { fontSize: 11.5, color: 'var(--dsw-alias-label-tertiary, #999)' } }, groups.items.length + ' ' + t('chats') + ' · ' + waitingCount + ' ' + t('waitingUnit')),
             h('button', {
               onClick: loadGroups,
               title: t('retry'),
               style: { cursor: 'pointer', fontSize: 12, background: 'transparent', border: 'none', color: 'var(--dsw-alias-label-tertiary, #999)' },
             }, '↻')),
+          h('div', { style: { display: 'flex', gap: 4, padding: '0 12px 6px' } }, chip('all', t('all')), chip('waiting', t('waiting'))),
           h('div', { style: { flex: 1, overflowY: 'auto', padding: '0 6px 12px' } },
             groups.status === 'error'
               ? h('div', { style: { fontSize: 12, color: '#c0392b', padding: 10 } }, groups.error)

@@ -1,7 +1,7 @@
 {
   "meta": {
     "title": "猿媒BOT 工作台",
-    "description": "在 DSH 里直接看企业微信群消息、把消息发进群、预约定时发送；真正发出去之前会先问你确认。",
+    "description": "在 DSH 里看企业微信群聊和私聊、切换机器人、搜索待回会话并发送消息；真正发出去之前会先问你确认。",
     "detail": "docs/DETAIL.zh.md"
   }
 }

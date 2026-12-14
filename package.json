@@ -1,9 +1,12 @@
 {
   "name": "@apetd/dsh-ymbot",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "private": true,
-  "description": "在 DSH 里直接看企业微信群消息、发消息、预约定时；发送前会先问你确认。",
+  "description": "在 DSH 里看企业微信群聊和私聊、切换机器人、搜索待回会话、发消息；发送前会先问你确认。",
   "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
   "icon": "./icon.svg",
   "engines": {
     "node": ">=22.19.0",
@@ -36,6 +39,7 @@
   },
   "files": [
     "index.js",
+    "lib.js",
     "client.js",
     "cordis.patch.yml",
     "locale/*.json",

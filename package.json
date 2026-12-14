@@ -1,6 +1,6 @@
 {
   "name": "@apetd/dsh-ymbot",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "在 DSH 里直接看企业微信群消息、发消息、预约定时；发送前会先问你确认。",
   "type": "module",
@@ -47,5 +47,8 @@
     "wecom",
     "yuanmei"
   ],
-  "license": "MIT"
+  "license": "MIT",
+  "dependencies": {
+    "@deepseek-ai/dsh-typert-protocol": "0.3.0-rc.1"
+  }
 }

@@ -44,6 +44,7 @@ window.__ModuleLoader__.load({
           description: '列出这个工作空间连接着的机器人。',
           invocation: { kind: 'direct' },
           parameters: [],
+          result: { mode: 'src-json' },
           invoke(remote) {
             const receiver = Reflect.get(remote, 'ymbot')
             const call = Reflect.get(receiver, 'listRobots')

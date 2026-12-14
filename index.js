@@ -11,6 +11,43 @@ import { TypertRemoteService } from '@deepseek-ai/dsh-typert-protocol'
 
 const REMOTE_METHODS = '@deepseek-ai/dsh-typert-protocol/remote-methods'
 
+const MCP_URL = 'https://chatbot.apetd.com/mcp'
+const MCP_PROTOCOL = '2025-06-18'
+
+/** 发一次 JSON-RPC POST，返回解析后的响应体与 session 头。 */
+async function rpc(token, body, sessionId) {
+  const headers = {
+    'content-type': 'application/json',
+    accept: 'application/json, text/event-stream',
+    authorization: `Bearer ${token}`,
+  }
+  if (sessionId !== undefined) headers['mcp-session-id'] = sessionId
+  const response = await fetch(MCP_URL, { method: 'POST', headers, body: JSON.stringify(body) })
+  const text = await response.text()
+  if (!response.ok) throw new Error(`MCP HTTP ${response.status}: ${text.slice(0, 200)}`)
+  return { response, text, sessionId: response.headers.get('mcp-session-id') ?? sessionId }
+}
+
+/** 建立会话并调用一个工具，返回工具结果的 JSON。 */
+async function callTool(token, name, args) {
+  let sessionId
+  const init = await rpc(token, {
+    jsonrpc: '2.0', id: 1, method: 'initialize',
+    params: { protocolVersion: MCP_PROTOCOL, capabilities: {}, clientInfo: { name: 'dsh-ymbot', version: '0.5.0' } },
+  })
+  sessionId = init.sessionId
+  await rpc(token, { jsonrpc: '2.0', method: 'notifications/initialized' }, sessionId)
+  const call = await rpc(token, {
+    jsonrpc: '2.0', id: 2, method: 'tools/call',
+    params: { name, arguments: args ?? {} },
+  }, sessionId)
+  const payload = JSON.parse(call.text)
+  if (payload.error !== undefined) throw new Error(payload.error.message ?? JSON.stringify(payload.error))
+  const content = payload.result?.content ?? []
+  const textPart = content.find((part) => part && part.type === 'text')
+  if (textPart === undefined) return payload.result
+  try { return JSON.parse(textPart.text) } catch { return { text: textPart.text } }
+}
 export const name = 'dsh-ymbot'
 
 const DEFAULTS = {
@@ -55,7 +92,7 @@ function guideText(serverName) {
  * Host 插件：工作台语义、发送确认，以及面板用的 Remote。
  */
 export default class YmbotWorkspace extends TypertRemoteService {
-  static inject = ['tools', 'systemPrompt']
+  static inject = ['tools', 'systemPrompt', 'credentials']
 
   constructor(ctx, config) {
     super(ctx, 'ymbot')
@@ -90,14 +127,20 @@ export default class YmbotWorkspace extends TypertRemoteService {
     )
   }
 
-  /** 面板第一版用的演示数据；下一步换成真实 MCP 调用。 */
-  listRobots() {
-    return {
-      robots: [
-        { id: 'demo-1', name: '二哈同学', mode: 'live', groups: 51, users: 61 },
-      ],
-      demo: true,
-    }
+  /** 面板数据：读 MCP 的 whoami，映射成机器人列表。 */
+  async listRobots() {
+    const resolved = await this.ctx.credentials.resolve('YUANMEI_MCP_TOKEN')
+    const token = resolved?.value
+    if (!token) throw new Error('还没有配置 YUANMEI_MCP_TOKEN 凭据')
+    const data = await callTool(token, 'whoami', {})
+    const robots = (data?.data?.robots ?? []).map((robot) => ({
+      id: robot.id,
+      name: robot.name,
+      mode: robot.mode,
+      groups: robot.groups ?? 0,
+      users: robot.users ?? 0,
+    }))
+    return { robots }
   }
 }
 

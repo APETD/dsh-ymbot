@@ -1,8 +1,9 @@
-// 浏览器半边：左侧栏入口 + 主区页面。
+// 浏览器半边：左侧栏入口 + 主区页面（机器人 / 群列表 / 消息时间线）。
 window.__ModuleLoader__.load({
   id: '@apetd/dsh-ymbot',
   factory(require) {
     const React = require('react')
+    const z = require('zod')
     const h = React.createElement
 
     const NS = 'ymbot'
@@ -12,135 +13,157 @@ window.__ModuleLoader__.load({
       zh: {
         panel: '猿媒BOT',
         title: '猿媒BOT 工作台',
-        loading: '正在读取机器人…',
-        empty: '还没有连接任何机器人。',
+        groups: '会话',
+        messages: '消息',
+        pick: '从左边选一个会话看消息。',
+        empty: '这个会话还没有消息。',
+        loading: '读取中…',
         error: '读取失败',
-        demo: '这是演示数据，下一步接真实接口。',
         retry: '重试',
+        group: '群聊',
+        direct: '私聊',
       },
       en: {
         panel: 'YuanmeiBot',
         title: 'YuanmeiBot workspace',
-        loading: 'Loading bots…',
-        empty: 'No bot connected yet.',
+        groups: 'Conversations',
+        messages: 'Messages',
+        pick: 'Pick a conversation on the left.',
+        empty: 'No messages in this conversation yet.',
+        loading: 'Loading…',
         error: 'Failed to load',
-        demo: 'Demo data; the real API is next.',
         retry: 'Retry',
+        group: 'Group',
+        direct: 'Direct',
       },
     }
 
-    // apply 里挂载完成后写入，页面通过它调用 Host。
-    const bridge = { api: null, error: null }
+    const stringParam = (name) => ({
+      name, wire: name, source: 'json',
+      codec: { mode: 'strict', typeSymbol: `@apetd/dsh-ymbot#${name}`, create: () => z.string() },
+    })
+    const numberParam = (name) => ({
+      name, wire: name, source: 'json',
+      codec: { mode: 'strict', typeSymbol: `@apetd/dsh-ymbot#${name}`, create: () => z.number() },
+    })
 
-    // Remote 贡献对象直接内联，避免客户端模块表要额外提供 <pkg>/remote 这个子模块。
+    const direct = (namespace, method) => ({
+      id: `@apetd/dsh-ymbot#${namespace}/${method}`,
+      service: namespace,
+      namespace,
+      method,
+      invocation: { kind: 'direct' },
+      result: { mode: 'src-json' },
+      invoke(remote, input) {
+        const receiver = Reflect.get(remote, namespace)
+        const call = Reflect.get(receiver, method)
+        return call.apply(receiver, Object.values(input ?? {}))
+      },
+    })
+
     const contribution = {
       package: '@apetd/dsh-ymbot',
       descriptors: [
-        {
-          id: '@apetd/dsh-ymbot#ymbot/listRobots',
-          service: 'ymbot',
-          namespace: 'ymbot',
-          method: 'listRobots',
-          description: '列出这个工作空间连接着的机器人。',
-          invocation: { kind: 'direct' },
-          parameters: [],
-          result: { mode: 'src-json' },
-          invoke(remote) {
-            const receiver = Reflect.get(remote, 'ymbot')
-            const call = Reflect.get(receiver, 'listRobots')
-            return call.apply(receiver, [])
-          },
-        },
+        { ...direct('ymbot', 'listRobots'), parameters: [] },
+        { ...direct('ymbot', 'listGroups'), parameters: [] },
+        { ...direct('ymbot', 'readMessages'), parameters: [stringParam('conversationId'), numberParam('limit')] },
       ],
       methods: {
-        'ymbot/listRobots': {
-          invoke(remote) {
-            const receiver = Reflect.get(remote, 'ymbot')
-            const call = Reflect.get(receiver, 'listRobots')
-            return call.apply(receiver, [])
-          },
-        },
+        'ymbot/listRobots': { invoke: (remote, input) => direct('ymbot', 'listRobots').invoke(remote, input) },
+        'ymbot/listGroups': { invoke: (remote, input) => direct('ymbot', 'listGroups').invoke(remote, input) },
+        'ymbot/readMessages': { invoke: (remote, input) => remote.ymbot.readMessages(input.conversationId, input.limit) },
       },
     }
 
+    const bridge = { api: null, error: null }
 
     function SidebarIcon({ size }) {
       return h('svg', { width: size, height: size, viewBox: '0 0 24 24', 'aria-hidden': true, fill: 'none' },
         h('path', {
           d: 'M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5h-6.2L8 20.2V16.5H5A1.5 1.5 0 0 1 3.5 15V7A1.5 1.5 0 0 1 5 5.5Z',
           stroke: 'currentColor', strokeWidth: 1.6, strokeLinejoin: 'round',
-        }),
-        h('circle', { cx: 8.5, cy: 11, r: 1.1, fill: 'currentColor' }),
-        h('circle', { cx: 12, cy: 11, r: 1.1, fill: 'currentColor' }),
-        h('circle', { cx: 15.5, cy: 11, r: 1.1, fill: 'currentColor' }))
+        }))
     }
 
-    function Card({ children }) {
-      return h('div', {
-        style: {
-          padding: '14px 16px',
-          borderRadius: 12,
-          border: '1px solid var(--dsw-alias-border-secondary, #e5e5e5)',
-          background: 'var(--dsw-alias-bg-elevated, transparent)',
-        },
-      }, children)
+    const card = { border: '1px solid var(--dsw-alias-border-secondary, #e5e5e5)', borderRadius: 10 }
+
+    function Message({ item }) {
+      return h('div', { style: { padding: '10px 12px', ...card } },
+        h('div', { style: { display: 'flex', justifyContent: 'space-between', gap: 12, marginBottom: 4 } },
+          h('strong', { style: { fontSize: 13 } }, item.sender || '—'),
+          h('span', { style: { fontSize: 11, color: 'var(--dsw-alias-label-tertiary, #999)' } }, item.time || '')),
+        h('div', { style: { fontSize: 13, whiteSpace: 'pre-wrap', wordBreak: 'break-word' } }, item.content || ''))
     }
 
     function Page({ t }) {
-      const [state, setState] = React.useState({ status: 'idle', robots: [], error: null })
+      const [groups, setGroups] = React.useState({ status: 'idle', items: [], error: null })
+      const [selected, setSelected] = React.useState(null)
+      const [messages, setMessages] = React.useState({ status: 'idle', items: [], error: null })
 
-      const load = React.useCallback(() => {
-        if (!bridge.api) {
-          setState({ status: 'error', robots: [], error: bridge.error || 'bridge missing' })
-          return
-        }
-        setState({ status: 'loading', robots: [], error: null })
-        Promise.resolve(bridge.api.listRobots()).then((result) => {
-          if (result && result.ok) setState({ status: 'ready', robots: (result.value && result.value.robots) || [], error: null })
-          else setState({ status: 'error', robots: [], error: String((result && result.error && (result.error.message || result.error)) || 'remote call failed') })
-        }, (error) => setState({ status: 'error', robots: [], error: String((error && error.message) || error) }))
+      const loadGroups = React.useCallback(() => {
+        if (!bridge.api) { setGroups({ status: 'error', items: [], error: bridge.error || 'bridge missing' }); return }
+        setGroups({ status: 'loading', items: [], error: null })
+        Promise.resolve(bridge.api.listGroups()).then((result) => {
+          if (result && result.ok) setGroups({ status: 'ready', items: (result.value && result.value.groups) || [], error: null })
+          else setGroups({ status: 'error', items: [], error: String((result && result.error && (result.error.message || result.error)) || 'call failed') })
+        }, (error) => setGroups({ status: 'error', items: [], error: String((error && error.message) || error) }))
       }, [])
 
-      React.useEffect(() => { load() }, [load])
+      const open = React.useCallback((group) => {
+        setSelected(group)
+        if (!bridge.api) { setMessages({ status: 'error', items: [], error: bridge.error || 'bridge missing' }); return }
+        setMessages({ status: 'loading', items: [], error: null })
+        Promise.resolve(bridge.api.readMessages(group.id, 30)).then((result) => {
+          if (result && result.ok) setMessages({ status: 'ready', items: (result.value && result.value.messages) || [], error: null })
+          else setMessages({ status: 'error', items: [], error: String((result && result.error && (result.error.message || result.error)) || 'call failed') })
+        }, (error) => setMessages({ status: 'error', items: [], error: String((error && error.message) || error) }))
+      }, [])
 
-      const body = state.status === 'loading'
-        ? h('p', { style: { color: 'var(--dsw-alias-label-secondary, #666)' } }, t('loading'))
-        : state.status === 'error'
-          ? h(Card, null,
-              h('div', { style: { fontWeight: 600, marginBottom: 4 } }, t('error')),
-              h('code', { style: { fontSize: 12, opacity: 0.8, wordBreak: 'break-all' } }, state.error),
-              h('div', { style: { marginTop: 10 } },
-                h('button', { onClick: load, style: { cursor: 'pointer' } }, t('retry'))))
-          : state.robots.length === 0
-            ? h('p', { style: { color: 'var(--dsw-alias-label-secondary, #666)' } }, t('empty'))
-            : h('div', { style: { display: 'flex', flexDirection: 'column', gap: 10 } },
-                state.robots.map((robot) => h(Card, { key: robot.id },
-                  h('div', { style: { display: 'flex', alignItems: 'center', gap: 8 } },
-                    h('strong', null, robot.name),
-                    h('span', { style: { fontSize: 12, color: 'var(--dsw-alias-label-tertiary, #999)' } }, robot.mode)),
-                  h('div', { style: { marginTop: 4, fontSize: 13, color: 'var(--dsw-alias-label-secondary, #666)' } },
-                    '群 ' + robot.groups + ' · 联系人 ' + robot.users))))
+      React.useEffect(() => { loadGroups() }, [loadGroups])
 
-      return h('div', {
-        style: { display: 'flex', flexDirection: 'column', gap: 14, flex: 1, overflow: 'auto', padding: '24px 32px' },
-      },
-        h('h1', { style: { fontSize: 20, fontWeight: 600, margin: 0 } }, t('title')),
-        body)
+      const left = h('div', { style: { width: 260, flex: 'none', display: 'flex', flexDirection: 'column', gap: 6, overflow: 'auto', paddingRight: 8 } },
+        h('div', { style: { fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.4, color: 'var(--dsw-alias-label-tertiary, #999)', padding: '0 4px 4px' } }, t('groups')),
+        groups.status === 'error'
+          ? h('div', { style: { fontSize: 12, color: '#c0392b', padding: 4 } }, groups.error)
+          : groups.items.map((group) => h('button', {
+              key: group.id,
+              onClick: () => open(group),
+              title: group.id,
+              style: {
+                textAlign: 'left', cursor: 'pointer', padding: '8px 10px', fontSize: 13,
+                borderRadius: 8, border: 'none',
+                background: selected && selected.id === group.id ? 'var(--dsw-alias-interactive-bg-hover, rgba(0,0,0,0.06))' : 'transparent',
+                color: 'inherit',
+              },
+            },
+              h('div', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, group.name),
+              h('div', { style: { fontSize: 11, color: 'var(--dsw-alias-label-tertiary, #999)' } }, (group.kind === 'direct' ? t('direct') : t('group')) + ' · ' + group.id))))
+
+      const right = h('div', { style: { flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 10, overflow: 'auto' } },
+        h('div', { style: { fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.4, color: 'var(--dsw-alias-label-tertiary, #999)' } },
+          selected ? t('messages') + ' · ' + selected.name : t('messages')),
+        !selected
+          ? h('p', { style: { color: 'var(--dsw-alias-label-secondary, #666)', fontSize: 13 } }, t('pick'))
+          : messages.status === 'loading'
+            ? h('p', { style: { color: 'var(--dsw-alias-label-secondary, #666)', fontSize: 13 } }, t('loading'))
+            : messages.status === 'error'
+              ? h('div', { style: { fontSize: 13, color: '#c0392b' } }, messages.error)
+              : messages.items.length === 0
+                ? h('p', { style: { color: 'var(--dsw-alias-label-secondary, #666)', fontSize: 13 } }, t('empty'))
+                : messages.items.map((item) => h(Message, { key: item.id, item })))
+
+      return h('div', { style: { display: 'flex', flexDirection: 'column', gap: 14, flex: 1, minHeight: 0, padding: '24px 32px' } },
+        h('div', { style: { display: 'flex', alignItems: 'center', gap: 10 } },
+          h('h1', { style: { fontSize: 20, fontWeight: 600, margin: 0 } }, t('title')),
+          h('button', { onClick: loadGroups, style: { cursor: 'pointer', fontSize: 12 } }, t('retry'))),
+        h('div', { style: { display: 'flex', gap: 24, flex: 1, minHeight: 0 } }, left, right))
     }
 
-    // 槽位注册：既用于正常路径（带 remote.ymbot 依赖的 scope），也用于挂载失败时的降级显示。
     function registerUi(uiCtx, t) {
       uiCtx.slots.inject('main', () =>
         uiCtx.slots.register({ name: 'main', key: PANEL_ID, locale: NS }, Page))
-
       uiCtx.slots.inject('sidebar.panellist', () =>
-        uiCtx.slots.register({
-          name: 'sidebar.panellist',
-          id: PANEL_ID,
-          order: 1,
-          label: () => t('panel'),
-          locale: NS,
-        }, SidebarIcon))
+        uiCtx.slots.register({ name: 'sidebar.panellist', id: PANEL_ID, order: 1, label: () => t('panel'), locale: NS }, SidebarIcon))
     }
 
     return {
@@ -148,20 +171,14 @@ window.__ModuleLoader__.load({
       async apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, dict), 'ymbot: dictionaries')
         const t = ctx.locale.bind(NS)
-
         try {
           const unmount = await ctx.remote.$mount(contribution)
-          // 挂载完成后 remote.ymbot 才存在，必须在声明了该依赖的子上下文里取用。
           const ui = ctx.inject(['remote.ymbot', 'slots', 'locale'], (scope) => {
             bridge.api = scope.remote.ymbot
             bridge.error = null
             registerUi(scope, t)
           })
-          return async () => {
-            bridge.api = null
-            await ui.dispose()
-            await unmount()
-          }
+          return async () => { bridge.api = null; await ui.dispose(); await unmount() }
         } catch (error) {
           bridge.api = null
           bridge.error = String((error && error.message) || error)

@@ -127,12 +127,16 @@ export default class YmbotWorkspace extends TypertRemoteService {
     )
   }
 
-  /** 面板数据：读 MCP 的 whoami，映射成机器人列表。 */
-  async listRobots() {
+  /** 读凭据里的 MCP 令牌。 */
+  async token() {
     const resolved = await this.ctx.credentials.resolve('YUANMEI_MCP_TOKEN')
-    const token = resolved?.value
-    if (!token) throw new Error('还没有配置 YUANMEI_MCP_TOKEN 凭据')
-    const data = await callTool(token, 'whoami', {})
+    if (!resolved?.value) throw new Error('还没有配置 YUANMEI_MCP_TOKEN 凭据')
+    return resolved.value
+  }
+
+  /** 机器人列表（面板首屏）。 */
+  async listRobots() {
+    const data = await callTool(await this.token(), 'whoami', {})
     const robots = (data?.data?.robots ?? []).map((robot) => ({
       id: robot.id,
       name: robot.name,
@@ -142,9 +146,45 @@ export default class YmbotWorkspace extends TypertRemoteService {
     }))
     return { robots }
   }
+
+  /** 群聊与私聊列表。 */
+  async listGroups() {
+    const token = await this.token()
+    const who = await callTool(token, 'whoami', {})
+    const robot = who?.data?.robots?.[0]
+    const conv = await callTool(token, 'list_conversations', robot ? { robot_id: robot.id } : {})
+    const groups = (conv?.data?.groups ?? []).map((group) => ({
+      id: group.conversation_id,
+      name: group.name || group.nickname || group.conversation_id,
+      kind: String(group.conversation_id ?? '').startsWith('S:') ? 'direct' : 'group',
+    }))
+    return { groups }
+  }
+
+  /** 某个会话的最近消息。 */
+  async readMessages(conversationId, limit) {
+    const res = await callTool(await this.token(), 'read_messages', {
+      conversation_id: conversationId,
+      limit: typeof limit === 'number' ? limit : 20,
+    })
+    const messages = (res?.data?.messages ?? []).map((message, index) => ({
+      id: message.id ?? message.msg_id ?? String(index),
+      sender: message.sender_name ?? message.sender ?? message.from ?? message.nickname ?? '',
+      content: message.content ?? message.text ?? message.body ?? '',
+      time: message.time ?? message.timestamp ?? message.created_at ?? message.send_time ?? '',
+    }))
+    return { conversationId, messages }
+  }
 }
 
 Object.defineProperty(YmbotWorkspace.prototype, REMOTE_METHODS, {
   configurable: true,
-  value: { version: 1, methods: [{ method: 'listRobots', invocation: { kind: 'direct' } }] },
+  value: {
+    version: 1,
+    methods: [
+      { method: 'listRobots', invocation: { kind: 'direct' } },
+      { method: 'listGroups', invocation: { kind: 'direct' } },
+      { method: 'readMessages', invocation: { kind: 'direct' } },
+    ],
+  },
 })

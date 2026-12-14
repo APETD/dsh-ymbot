@@ -175,6 +175,15 @@ export default class YmbotWorkspace extends TypertRemoteService {
     }))
     return { conversationId, messages }
   }
+
+  /** 往会话里发一条文本。 */
+  async sendMessage(conversationId, content) {
+    const text = String(content ?? '').trim()
+    if (text === '') throw new Error('消息内容不能为空')
+    const res = await callTool(await this.token(), 'send_text', { conversation_id: conversationId, content: text })
+    if (res?.status !== true) throw new Error(res?.msg ?? '发送失败')
+    return { conversationId, status: res?.data?.status ?? 'accepted' }
+  }
 }
 
 Object.defineProperty(YmbotWorkspace.prototype, REMOTE_METHODS, {
@@ -185,6 +194,7 @@ Object.defineProperty(YmbotWorkspace.prototype, REMOTE_METHODS, {
       { method: 'listRobots', invocation: { kind: 'direct' } },
       { method: 'listGroups', invocation: { kind: 'direct' } },
       { method: 'readMessages', invocation: { kind: 'direct' } },
+      { method: 'sendMessage', invocation: { kind: 'direct' } },
     ],
   },
 })

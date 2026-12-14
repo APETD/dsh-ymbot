@@ -22,6 +22,13 @@ window.__ModuleLoader__.load({
         retry: '重试',
         group: '群聊',
         direct: '私聊',
+        placeholder: '写点什么发给这个会话…',
+        send: '发送',
+        confirm: '确认发送',
+        cancel: '取消',
+        sending: '发送中…',
+        sent: '已入队',
+        sendHint: '消息会进入真实会话且不可撤回，确认后再发。',
       },
       en: {
         panel: 'YuanmeiBot',
@@ -35,6 +42,13 @@ window.__ModuleLoader__.load({
         retry: 'Retry',
         group: 'Group',
         direct: 'Direct',
+        placeholder: 'Write a message to this conversation…',
+        send: 'Send',
+        confirm: 'Confirm send',
+        cancel: 'Cancel',
+        sending: 'Sending…',
+        sent: 'Queued',
+        sendHint: 'This posts into a real conversation and cannot be undone.',
       },
     }
 
@@ -67,11 +81,13 @@ window.__ModuleLoader__.load({
         { ...direct('ymbot', 'listRobots'), parameters: [] },
         { ...direct('ymbot', 'listGroups'), parameters: [] },
         { ...direct('ymbot', 'readMessages'), parameters: [stringParam('conversationId'), numberParam('limit')] },
+        { ...direct('ymbot', 'sendMessage'), parameters: [stringParam('conversationId'), stringParam('content')] },
       ],
       methods: {
         'ymbot/listRobots': { invoke: (remote, input) => direct('ymbot', 'listRobots').invoke(remote, input) },
         'ymbot/listGroups': { invoke: (remote, input) => direct('ymbot', 'listGroups').invoke(remote, input) },
         'ymbot/readMessages': { invoke: (remote, input) => remote.ymbot.readMessages(input.conversationId, input.limit) },
+        'ymbot/sendMessage': { invoke: (remote, input) => remote.ymbot.sendMessage(input.conversationId, input.content) },
       },
     }
 
@@ -99,6 +115,10 @@ window.__ModuleLoader__.load({
       const [groups, setGroups] = React.useState({ status: 'idle', items: [], error: null })
       const [selected, setSelected] = React.useState(null)
       const [messages, setMessages] = React.useState({ status: 'idle', items: [], error: null })
+      const [draft, setDraft] = React.useState('')
+      const [confirming, setConfirming] = React.useState(false)
+      const [sending, setSending] = React.useState(false)
+      const [sendState, setSendState] = React.useState({ error: null, notice: null })
 
       const loadGroups = React.useCallback(() => {
         if (!bridge.api) { setGroups({ status: 'error', items: [], error: bridge.error || 'bridge missing' }); return }
@@ -120,6 +140,23 @@ window.__ModuleLoader__.load({
       }, [])
 
       React.useEffect(() => { loadGroups() }, [loadGroups])
+
+      const doSend = React.useCallback(() => {
+        if (!selected || !bridge.api || draft.trim() === '') return
+        setSending(true)
+        setSendState({ error: null, notice: null })
+        Promise.resolve(bridge.api.sendMessage(selected.id, draft)).then((result) => {
+          setSending(false)
+          setConfirming(false)
+          if (result && result.ok) {
+            setDraft('')
+            setSendState({ error: null, notice: t('sent') })
+            open(selected)
+          } else {
+            setSendState({ error: String((result && result.error && (result.error.message || result.error)) || 'send failed'), notice: null })
+          }
+        }, (error) => { setSending(false); setSendState({ error: String((error && error.message) || error), notice: null }) })
+      }, [draft, open, selected, t])
 
       const left = h('div', { style: { width: 260, flex: 'none', display: 'flex', flexDirection: 'column', gap: 6, overflow: 'auto', paddingRight: 8 } },
         h('div', { style: { fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.4, color: 'var(--dsw-alias-label-tertiary, #999)', padding: '0 4px 4px' } }, t('groups')),
@@ -150,7 +187,24 @@ window.__ModuleLoader__.load({
               ? h('div', { style: { fontSize: 13, color: '#c0392b' } }, messages.error)
               : messages.items.length === 0
                 ? h('p', { style: { color: 'var(--dsw-alias-label-secondary, #666)', fontSize: 13 } }, t('empty'))
-                : messages.items.map((item) => h(Message, { key: item.id, item })))
+                : messages.items.map((item) => h(Message, { key: item.id, item })),
+        selected && h('div', { style: { ...card, padding: 12, display: 'flex', flexDirection: 'column', gap: 8 } },
+          h('textarea', {
+            value: draft,
+            onChange: (event) => { setDraft(event.target.value); setConfirming(false) },
+            placeholder: t('placeholder'),
+            rows: 3,
+            style: { width: '100%', resize: 'vertical', fontSize: 13, padding: 8, borderRadius: 8, border: '1px solid var(--dsw-alias-border-secondary, #e5e5e5)', background: 'transparent', color: 'inherit' },
+          }),
+          sendState.error && h('div', { style: { fontSize: 12, color: '#c0392b' } }, sendState.error),
+          sendState.notice && h('div', { style: { fontSize: 12, color: '#2d8659' } }, sendState.notice),
+          confirming
+            ? h('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
+                h('span', { style: { fontSize: 12, color: 'var(--dsw-alias-label-secondary, #666)' } }, t('sendHint')),
+                h('button', { onClick: doSend, disabled: sending, style: { cursor: 'pointer' } }, sending ? t('sending') : t('confirm')),
+                h('button', { onClick: () => setConfirming(false), style: { cursor: 'pointer' } }, t('cancel')))
+            : h('div', { style: { display: 'flex', justifyContent: 'flex-end' } },
+                h('button', { onClick: () => setConfirming(true), disabled: draft.trim() === '', style: { cursor: 'pointer' } }, t('send')))))
 
       return h('div', { style: { display: 'flex', flexDirection: 'column', gap: 14, flex: 1, minHeight: 0, padding: '24px 32px' } },
         h('div', { style: { display: 'flex', alignItems: 'center', gap: 10 } },

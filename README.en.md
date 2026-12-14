@@ -6,6 +6,7 @@ kind: "package-bundle"
 # YuanmeiBot workspace
 
 [![check](https://github.com/APETD/dsh-ymbot/actions/workflows/check.yml/badge.svg)](https://github.com/APETD/dsh-ymbot/actions/workflows/check.yml) [![license: MIT](https://img.shields.io/badge/license-MIT-16745b.svg)](LICENSE)
+
 [中文](README.md) | English
 
 Once installed you can work with WeCom customer groups straight from DSH: read recent messages, post text, images or link cards, schedule a send for later, and register follow-up reminders for colleagues — without switching back to the browser.

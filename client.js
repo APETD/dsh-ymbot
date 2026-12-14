@@ -128,38 +128,46 @@ window.__ModuleLoader__.load({
         body)
     }
 
+    // 槽位注册：既用于正常路径（带 remote.ymbot 依赖的 scope），也用于挂载失败时的降级显示。
+    function registerUi(uiCtx, t) {
+      uiCtx.slots.inject('main', () =>
+        uiCtx.slots.register({ name: 'main', key: PANEL_ID, locale: NS }, Page))
+
+      uiCtx.slots.inject('sidebar.panellist', () =>
+        uiCtx.slots.register({
+          name: 'sidebar.panellist',
+          id: PANEL_ID,
+          order: 1,
+          label: () => t('panel'),
+          locale: NS,
+        }, SidebarIcon))
+    }
+
     return {
       inject: ['slots', 'locale', 'remote'],
       async apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, dict), 'ymbot: dictionaries')
         const t = ctx.locale.bind(NS)
 
-        let unmount = null
         try {
-          unmount = await ctx.remote.$mount(contribution)
-          bridge.api = ctx.remote.ymbot
-          bridge.error = null
+          const unmount = await ctx.remote.$mount(contribution)
+          // 挂载完成后 remote.ymbot 才存在，必须在声明了该依赖的子上下文里取用。
+          const ui = ctx.inject(['remote.ymbot', 'slots', 'locale'], (scope) => {
+            bridge.api = scope.remote.ymbot
+            bridge.error = null
+            registerUi(scope, t)
+          })
+          return async () => {
+            bridge.api = null
+            await ui.dispose()
+            await unmount()
+          }
         } catch (error) {
           bridge.api = null
           bridge.error = String((error && error.message) || error)
           console.error('[dsh-ymbot] remote mount failed:', error)
-        }
-
-        ctx.slots.inject('main', () =>
-          ctx.slots.register({ name: 'main', key: PANEL_ID, locale: NS }, Page))
-
-        ctx.slots.inject('sidebar.panellist', () =>
-          ctx.slots.register({
-            name: 'sidebar.panellist',
-            id: PANEL_ID,
-            order: 1,
-            label: () => t('panel'),
-            locale: NS,
-          }, SidebarIcon))
-
-        return async () => {
-          bridge.api = null
-          if (unmount) await unmount()
+          registerUi(ctx, t)
+          return async () => { bridge.api = null }
         }
       },
     }

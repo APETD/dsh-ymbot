@@ -13,11 +13,13 @@ Once installed you can work with WeCom customer groups straight from DSH: read r
 
 ## Install
 
-Either of the two ways works.
+Three ways; any one of them works.
 
-**From inside DSH**: download this repository, open **Plugins → Add plugin** in the sidebar, and pick the repository directory. You will see “YuanmeiBot workspace” in the plugin list, with an MCP client row underneath it.
+**Local directory (simplest)**: download this repository, open **Plugins → Add plugin** in the sidebar, and pick the repository directory. You will see “YuanmeiBot workspace” in the plugin list, with an MCP client row underneath it.
 
-**From npm** (not published yet; available once it is): hand `@apetd/dsh-ymbot@0.1.0` to the plugin manager.
+**From GitHub**: hand `github:APETD/dsh-ymbot` to the plugin manager; it pulls the same package straight from the repository.
+
+**From npm** (once the registry release is live): hand `@apetd/dsh-ymbot@0.1.0` to the plugin manager.
 
 ## What it does
 

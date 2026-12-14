@@ -1,0 +1,73 @@
+---
+description: "Read WeCom group chats, send messages, and schedule sends from DSH; anything that really posts to a customer group asks for confirmation first."
+kind: "package-bundle"
+---
+
+# YuanmeiBot workspace
+
+[![check](https://github.com/APETD/dsh-ymbot/actions/workflows/check.yml/badge.svg)](https://github.com/APETD/dsh-ymbot/actions/workflows/check.yml) [![license: MIT](https://img.shields.io/badge/license-MIT-16745b.svg)](LICENSE)
+[中文](README.md) | English
+
+Once installed you can work with WeCom customer groups straight from DSH: read recent messages, post text, images or link cards, schedule a send for later, and register follow-up reminders for colleagues — without switching back to the browser.
+
+## Install
+
+Either of the two ways works.
+
+**From inside DSH**: download this repository, open **Plugins → Add plugin** in the sidebar, and pick the repository directory. You will see “YuanmeiBot workspace” in the plugin list, with an MCP client row underneath it.
+
+**From npm** (not published yet; available once it is): hand `@cn-jayden/dsh-ymbot@0.1.0` to the plugin manager.
+
+## What it does
+
+- **Read**: list connected bots, groups and contacts, page through recent messages, search message history by keyword, and look up a group roster.
+- **Send**: post text, images and link cards to a group or a direct chat, or schedule a message for a future time.
+- **Track**: register a due-time reminder for a colleague (arrival, submission, follow-up). It fires in the group, and the confirmation word closes it automatically.
+- **Ask**: if the workspace has an AI knowledge base, ask it directly and get an answer with citations.
+
+## Sending asks first
+
+Anything posted to a customer group cannot be taken back, so every action that **actually sends** — text, image, link, scheduled send, task creation, task confirmation or cancellation — raises a confirmation and waits for your approval.
+
+Read-only actions (listing bots, paging messages, searching, reading a roster, listing tasks) run straight away.
+
+## Getting started
+
+1. **Issue a token** in YuanmeiBot: open the workspace → **个人中心 (Profile) → MCP 接入 (MCP access) → issue a long-lived token**. Grant at least “read”; add “send” if you want DSH to post messages.
+2. **Store the token in DSH**: open Settings → Credentials, create a key named exactly as below (it is a fixed name — a typo means no connection), and paste the token as its value.
+
+   ```text
+   YUANMEI_MCP_TOKEN
+   ```
+
+   The token lives only in DSH credentials. It is never written into this plugin's configuration and never appears in the conversation log.
+3. **Open a new session** and ask “which bots do I have?”. If it lists them, you are connected.
+
+Without a token the plugin simply waits — it will not fail your DSH startup — and connects by itself once the credential is present.
+
+## Limitations
+
+1. **Network access to chatbot.apetd.com is required.** Offline, the plugin stays installed but its tools are unusable.
+2. **The token is shown once.** Reissue it if lost; the old one stops working immediately. A token issued from the test space can only touch test groups, and reading messages requires an explicit conversation.
+3. **Sending is queued**, not instant. An account may hold up to 100 pending sends, and platform throttling and account authorization still apply.
+4. **Only the latest ~500 messages are kept.** Long-term archiving needs the event callback API.
+5. **Voice, video and file messages** are supported only by cloud-connected bots; Windows-hosted bots reject them.
+
+## Implementation notes
+
+This package is a Host-only bundle: no build step, no runtime dependencies, entry point `index.js`.
+
+- **Dependencies**: `inject: ['tools', 'systemPrompt']`. If either service is missing the plugin stays PENDING instead of starting with half its capability.
+- **Registrations**: two, both inside `ctx.effect` — `ctx.systemPrompt.section()` adds the workspace guidance; `ctx.on('tools/pre-execute')` intercepts sending tools and returns `ask`. Unload or hot reload disposes them in reverse order.
+- **Configuration**: comes from the row's `config` in `cordis.patch.yml`. `serverName` (default `ymbot`, must match the MCP client row) and `guardSends` (default `true`) are type-checked, and an invalid value fails the load outright.
+- **Boundary**: it only claims `mcp__<serverName>__` write operations; every other call goes back through `next()`.
+
+## For developers
+
+API reference, fields, error codes, OAuth and callback verification live in the public docs repository: [CN-Jayden/yuanmei-bot-docs](https://github.com/CN-Jayden/yuanmei-bot-docs).
+
+The plugin does two things only: mount the MCP channel (`cordis.patch.yml`) and add a confirmation step before sending (`tools/pre-execute` in `index.js`). It stores no tokens and does not alter YuanmeiBot data structures.
+
+## License
+
+MIT, see [LICENSE](LICENSE).

@@ -5,6 +5,9 @@ kind: "package-bundle"
 
 # 猿媒BOT 工作台
 
+[![check](https://github.com/APETD/dsh-ymbot/actions/workflows/check.yml/badge.svg)](https://github.com/APETD/dsh-ymbot/actions/workflows/check.yml) [![license: MIT](https://img.shields.io/badge/license-MIT-16745b.svg)](LICENSE)
+中文 | [English](README.en.md)
+
 装上之后，你在 DSH 里可以直接跟企业微信群打交道：看群消息、把消息发进群、约好时间自动发、给群里的同事登记到期提醒——不用再切回浏览器。
 
 ## 安装
@@ -68,4 +71,3 @@ kind: "package-bundle"
 ## 许可证
 
 MIT，见 [LICENSE](LICENSE)。
-

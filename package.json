@@ -1,6 +1,7 @@
 {
   "name": "@apetd/dsh-ymbot",
-  "version": "0.1.0",
+  "version": "0.2.0",
+  "private": true,
   "description": "在 DSH 里直接看企业微信群消息、发消息、预约定时；发送前会先问你确认。",
   "type": "module",
   "icon": "./icon.svg",
@@ -10,45 +11,41 @@
   },
   "exports": {
     ".": "./index.js",
+    "./client": "./client.js",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-renderer",
+        "@deepseek-ai/dsh-client-locale",
+        "@deepseek-ai/dsh-client-ui-layout",
+        "@deepseek-ai/dsh-client-ui-sidebar"
+      ]
     }
   },
   "files": [
     "index.js",
+    "client.js",
     "cordis.patch.yml",
     "locale/*.json",
     "docs",
     "icon.svg",
     "README.md",
-    "README.en.md",
     "LICENSE"
   ],
   "keywords": [
     "dsh",
     "deepseek-harness",
-    "plugin",
-    "bundle",
     "mcp",
     "wecom",
-    "wecom-bot",
     "yuanmei"
   ],
-  "author": "猿媒科技 <dev@yuanmeitd.com>",
-  "repository": {
-    "type": "git",
-    "url": "git+https://github.com/APETD/dsh-ymbot.git"
-  },
-  "homepage": "https://github.com/APETD/dsh-ymbot#readme",
-  "bugs": {
-    "url": "https://github.com/APETD/dsh-ymbot/issues"
-  },
-  "license": "MIT",
-  "publishConfig": {
-    "access": "public"
-  }
+  "license": "MIT"
 }

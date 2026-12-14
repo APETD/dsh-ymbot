@@ -21,6 +21,16 @@ Three ways; any one of them works.
 
 **From npm** (once the registry release is live): hand `@apetd/dsh-ymbot@0.1.0` to the plugin manager.
 
+## The panel
+
+Once installed, a **YuanmeiBot** entry appears in the left sidebar:
+
+- **Left column**: every conversation this token can see (groups and direct chats), with its conversation ID
+- **Right column**: recent messages of the selected conversation, with a composer underneath — **Send** first asks for confirmation, and only **Confirm send** actually posts
+- **Retry** at the top re-reads after a failure (expired token, offline)
+
+The panel and the agent's tool calls take different paths: the panel carries its own confirmation bar, while tool calls are gated by the DSH approval dialog.
+
 ## What it does
 
 - **Read**: list connected bots, groups and contacts, page through recent messages, search message history by keyword, and look up a group roster.

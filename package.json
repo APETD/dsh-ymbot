@@ -1,6 +1,6 @@
 {
   "name": "@apetd/dsh-ymbot",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "private": true,
   "description": "在 DSH 里直接看企业微信群消息、发消息、预约定时；发送前会先问你确认。",
   "type": "module",
@@ -12,7 +12,6 @@
   "exports": {
     ".": "./index.js",
     "./client": "./client.js",
-    "./remote": "./remote.js",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },
@@ -37,7 +36,6 @@
   "files": [
     "index.js",
     "client.js",
-    "remote.js",
     "cordis.patch.yml",
     "locale/*.json",
     "docs",

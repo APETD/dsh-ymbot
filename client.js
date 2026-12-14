@@ -32,6 +32,37 @@ window.__ModuleLoader__.load({
     // apply 里挂载完成后写入，页面通过它调用 Host。
     const bridge = { api: null, error: null }
 
+    // Remote 贡献对象直接内联，避免客户端模块表要额外提供 <pkg>/remote 这个子模块。
+    const contribution = {
+      package: '@apetd/dsh-ymbot',
+      descriptors: [
+        {
+          id: '@apetd/dsh-ymbot#ymbot/listRobots',
+          service: 'ymbot',
+          namespace: 'ymbot',
+          method: 'listRobots',
+          description: '列出这个工作空间连接着的机器人。',
+          invocation: { kind: 'direct' },
+          parameters: [],
+          invoke(remote) {
+            const receiver = Reflect.get(remote, 'ymbot')
+            const call = Reflect.get(receiver, 'listRobots')
+            return call.apply(receiver, [])
+          },
+        },
+      ],
+      methods: {
+        'ymbot/listRobots': {
+          invoke(remote) {
+            const receiver = Reflect.get(remote, 'ymbot')
+            const call = Reflect.get(receiver, 'listRobots')
+            return call.apply(receiver, [])
+          },
+        },
+      },
+    }
+
+
     function SidebarIcon({ size }) {
       return h('svg', { width: size, height: size, viewBox: '0 0 24 24', 'aria-hidden': true, fill: 'none' },
         h('path', {
@@ -104,7 +135,6 @@ window.__ModuleLoader__.load({
 
         let unmount = null
         try {
-          const contribution = require('@apetd/dsh-ymbot/remote').default
           unmount = await ctx.remote.$mount(contribution)
           bridge.api = ctx.remote.ymbot
           bridge.error = null

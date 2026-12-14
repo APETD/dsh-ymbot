@@ -17,7 +17,7 @@ Either of the two ways works.
 
 **From inside DSH**: download this repository, open **Plugins → Add plugin** in the sidebar, and pick the repository directory. You will see “YuanmeiBot workspace” in the plugin list, with an MCP client row underneath it.
 
-**From npm** (not published yet; available once it is): hand `@cn-jayden/dsh-ymbot@0.1.0` to the plugin manager.
+**From npm** (not published yet; available once it is): hand `@apetd/dsh-ymbot@0.1.0` to the plugin manager.
 
 ## What it does
 

@@ -21,7 +21,7 @@
           maxDelayMs: 30000
           maxAttempts: 10
     - id: ymbot
-      name: '@cn-jayden/dsh-ymbot'
+      name: '@apetd/dsh-ymbot'
       config:
         serverName: ymbot
         guardSends: true

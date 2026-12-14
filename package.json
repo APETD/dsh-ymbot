@@ -1,5 +1,5 @@
 {
-  "name": "@cn-jayden/dsh-ymbot",
+  "name": "@apetd/dsh-ymbot",
   "version": "0.1.0",
   "description": "在 DSH 里直接看企业微信群消息、发消息、预约定时；发送前会先问你确认。",
   "type": "module",

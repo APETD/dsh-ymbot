@@ -28,6 +28,9 @@ window.__ModuleLoader__.load({
         sending: '发送中…',
         sendHint: '会进入真实会话且不可撤回',
         you: '我',
+        askAi: '让 AI 起草回复',
+        aiPromptHead: '请读取会话',
+        aiPromptTail: '最近的消息，判断对方是否在等回复，并起草一条回复草稿。先不要发送，把草稿给我看。',
         me: '我：',
         waiting: '待回',
         all: '全部',
@@ -53,6 +56,9 @@ window.__ModuleLoader__.load({
         sending: 'Sending…',
         sendHint: 'posts into a real conversation and cannot be undone',
         you: 'Me',
+        askAi: 'Draft a reply with AI',
+        aiPromptHead: 'Read the recent messages of conversation',
+        aiPromptTail: 'decide whether a reply is expected, and draft one. Do not send it; show me the draft first.',
         me: 'Me: ',
         waiting: 'To reply',
         all: 'All',
@@ -101,6 +107,7 @@ window.__ModuleLoader__.load({
     }
 
     const bridge = { api: null, error: null }
+    const app = { workspace: null }
 
     const AVATARS = ['#5b8def', '#e58a5b', '#7f6bd6', '#3aa675', '#d4698a', '#c9a227']
     function avatarColor(name) {
@@ -326,7 +333,19 @@ window.__ModuleLoader__.load({
         h('div', { style: { flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', minHeight: 0 } },
           h('div', { style: { padding: '14px 20px', borderBottom: '1px solid var(--dsw-alias-border-secondary, #ececec)', display: 'flex', alignItems: 'center', gap: 10 } },
             h('span', { style: { fontSize: 15, fontWeight: 600 } }, selected ? selected.name : t('panel')),
-            selected && h('span', { style: { fontSize: 11, color: 'var(--dsw-alias-label-tertiary, #999)' } }, selected.id)),
+            selected && h('span', { style: { fontSize: 11, color: 'var(--dsw-alias-label-tertiary, #999)' } }, selected.id),
+            h('div', { style: { marginLeft: 'auto' } },
+              selected && h('button', {
+                onClick: () => {
+                  try {
+                    const prompt = t('aiPromptHead') + ' ' + selected.id + ' (' + selected.name + ') ' + t('aiPromptTail')
+                    app.workspace.startSession(undefined, { prompt, whenDraftExists: 'append' })
+                  } catch (error) {
+                    console.error('[dsh-ymbot] start session failed', error)
+                  }
+                },
+                style: { cursor: 'pointer', fontSize: 12, padding: '3px 10px', borderRadius: 12, border: '1px solid var(--dsw-alias-border-secondary, #ddd)', background: 'transparent', color: 'inherit' },
+              }, t('askAi')))),
           h('div', { ref: scrollRef, style: { flex: 1, overflowY: 'auto', padding: '18px 20px', display: 'flex', flexDirection: 'column' } }, body),
           composer))
     }
@@ -340,13 +359,15 @@ window.__ModuleLoader__.load({
     }
 
     return {
-      inject: ['slots', 'locale', 'remote'],
+      inject: ['slots', 'locale', 'remote', 'uiWorkspace'],
       async apply(ctx) {
+        app.workspace = ctx.uiWorkspace
         ctx.effect(() => ctx.locale.register(NS, dict), 'ymbot: dictionaries')
         const t = ctx.locale.bind(NS)
         try {
           const unmount = await ctx.remote.$mount(contribution)
-          const ui = ctx.inject(['remote.ymbot', 'slots', 'locale'], (scope) => {
+          const ui = ctx.inject(['remote.ymbot', 'slots', 'locale', 'uiWorkspace'], (scope) => {
+            app.workspace = scope.uiWorkspace
             bridge.api = scope.remote.ymbot
             bridge.error = null
             registerUi(scope, t)

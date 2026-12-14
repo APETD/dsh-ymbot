@@ -48,7 +48,7 @@
     "yuanmei"
   ],
   "license": "MIT",
-  "dependencies": {
+  "peerDependencies": {
     "@deepseek-ai/dsh-typert-protocol": "0.3.0-rc.1"
   }
 }

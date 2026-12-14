@@ -1,0 +1,53 @@
+{
+  "name": "@cn-jayden/dsh-ymbot",
+  "version": "0.1.0",
+  "description": "在 DSH 里直接看企业微信群消息、发消息、预约定时；发送前会先问你确认。",
+  "type": "module",
+  "icon": "./icon.svg",
+  "engines": {
+    "node": ">=22.19.0",
+    "dsh": "^0.3.0-rc.1"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "docs",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "plugin",
+    "bundle",
+    "mcp",
+    "wecom",
+    "wecom-bot",
+    "yuanmei"
+  ],
+  "author": "猿媒科技 <dev@yuanmeitd.com>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/APETD/dsh-ymbot.git"
+  },
+  "homepage": "https://github.com/APETD/dsh-ymbot#readme",
+  "bugs": {
+    "url": "https://github.com/APETD/dsh-ymbot/issues"
+  },
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  }
+}

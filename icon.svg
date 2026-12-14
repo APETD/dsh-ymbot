@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" role="img" aria-label="猿媒BOT">
+  <defs>
+    <mask id="ymbot-bubble" maskUnits="userSpaceOnUse" x="0" y="0" width="36" height="36">
+      <rect width="36" height="36" fill="#fff"/>
+      <circle cx="12.5" cy="15" r="1.8" fill="#000"/>
+      <circle cx="18" cy="15" r="1.8" fill="#000"/>
+      <circle cx="23.5" cy="15" r="1.8" fill="#000"/>
+    </mask>
+  </defs>
+  <g fill="#16745b" mask="url(#ymbot-bubble)">
+    <rect x="7" y="8" width="22" height="14" rx="3.5"/>
+    <path d="M12.5 21h5L12.5 27.5z"/>
+  </g>
+</svg>

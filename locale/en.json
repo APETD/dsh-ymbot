@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "YuanmeiBot workspace",
+    "description": "Read WeCom group chats, send messages, and schedule sends from DSH. Anything that really posts to a customer group asks for your confirmation first.",
+    "detail": "docs/DETAIL.md"
+  }
+}
